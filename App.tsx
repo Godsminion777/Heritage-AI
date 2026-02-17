@@ -1,3 +1,4 @@
+'use client'
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Story } from './types';
@@ -6,7 +7,7 @@ import TranslateTool from './components/TranslateTool';
 import LibraryView from './components/LibraryView';
 import ContributeView from './components/ContributeView';
 import HeritageGuide from './components/HeritageGuide';
-import { getAllStories, saveStory, deleteStory } from './services/db';
+// Stories now managed via API - see lib/api-client.ts
 
 interface Notification {
   id: string;
@@ -22,12 +23,30 @@ const App: React.FC = () => {
   const [stories, setStories] = useState<Story[]>([]);
   const [loadingVault, setLoadingVault] = useState(true);
   
-  // Load stories from IndexedDB on mount
+  // Load stories from API on mount
   useEffect(() => {
     const loadData = async () => {
       try {
-        const data = await getAllStories();
-        setStories(data.sort((a, b) => b.timestamp - a.timestamp));
+        const response = await fetch('/api/stories');
+        if (response.ok) {
+          const data = await response.json();
+          // Convert database format to Story format
+          const formattedStories = data.map((story: any) => ({
+            ...story,
+            timestamp: new Date(story.createdAt).getTime(),
+            coverImageBase64: story.coverImageUrl,
+            audioBase64: story.audioUrl,
+            generatedVideoBase64: story.generatedVideoUrl,
+            mediaData: story.mediaUrl,
+            segments: story.segments.map((seg: any) => ({
+              original: seg.original,
+              translated: seg.translated,
+              illustrationBase64: seg.illustrationUrl,
+              audioBase64: seg.audioUrl,
+            })),
+          }));
+          setStories(formattedStories.sort((a: Story, b: Story) => b.timestamp - a.timestamp));
+        }
       } catch (e) {
         console.error("Vault retrieval error:", e);
       } finally {
@@ -87,17 +106,75 @@ const App: React.FC = () => {
   };
 
   const addStory = async (story: Story) => {
-    await saveStory(story);
-    setStories(prev => [story, ...prev]);
-    setCurrentView(View.Library);
-    window.dispatchEvent(new CustomEvent('heritage-new-story', { detail: story }));
+    try {
+      // Convert to API format
+      const apiStory = {
+        ...story,
+        coverImageUrl: story.coverImageBase64,
+        audioUrl: story.audioBase64,
+        generatedVideoUrl: story.generatedVideoBase64,
+        mediaUrl: story.mediaData,
+        segments: story.segments.map(seg => ({
+          original: seg.original,
+          translated: seg.translated,
+          illustrationUrl: seg.illustrationBase64,
+          audioUrl: seg.audioBase64,
+        })),
+        attachments: story.attachments?.map(att => ({
+          name: att.name,
+          mimeType: att.mimeType,
+          url: att.data ? undefined : att.name, // TODO: Upload attachments first
+          size: att.size,
+        })),
+      };
+
+      const response = await fetch('/api/stories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(apiStory),
+      });
+
+      if (response.ok) {
+        const savedStory = await response.json();
+        // Convert back to frontend format
+        const formattedStory: Story = {
+          ...savedStory,
+          timestamp: new Date(savedStory.createdAt).getTime(),
+          coverImageBase64: savedStory.coverImageUrl,
+          audioBase64: savedStory.audioUrl,
+          generatedVideoBase64: savedStory.generatedVideoUrl,
+          mediaData: savedStory.mediaUrl,
+          segments: savedStory.segments.map((seg: any) => ({
+            original: seg.original,
+            translated: seg.translated,
+            illustrationBase64: seg.illustrationUrl,
+            audioBase64: seg.audioUrl,
+          })),
+        };
+        setStories(prev => [formattedStory, ...prev]);
+        setCurrentView(View.Library);
+        window.dispatchEvent(new CustomEvent('heritage-new-story', { detail: formattedStory }));
+      } else {
+        throw new Error('Failed to save story');
+      }
+    } catch (error) {
+      console.error('Error saving story:', error);
+      addNotification("Failed to save story. Please try again.", 'error');
+    }
   };
 
   const removeStory = async (id: string) => {
     try {
-      await deleteStory(id);
-      setStories(prev => prev.filter(s => s.id !== id));
-      addNotification("Artifact removed from the vault.", 'info');
+      const response = await fetch(`/api/stories/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        setStories(prev => prev.filter(s => s.id !== id));
+        addNotification("Artifact removed from the vault.", 'info');
+      } else {
+        throw new Error('Failed to delete story');
+      }
     } catch (e) {
       addNotification("Could not remove artifact.", 'error');
     }

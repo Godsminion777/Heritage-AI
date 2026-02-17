@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { translateDialect } from '../services/gemini';
+import { translateDialect } from '../lib/api-client';
 import { TranslationResult } from '../types';
 
 const TranslateTool: React.FC = () => {

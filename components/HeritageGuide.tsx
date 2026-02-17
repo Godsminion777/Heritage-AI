@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { getCulturalGuideResponse } from '../services/gemini';
+import { getCulturalGuideResponse } from '../lib/api-client';
 import { ChatMessage } from '../types';
 
 const HeritageGuide: React.FC = () => {

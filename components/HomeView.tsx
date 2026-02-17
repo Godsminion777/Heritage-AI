@@ -9,7 +9,9 @@ interface HomeViewProps {
 }
 
 const HomeView: React.FC<HomeViewProps> = ({ setView, stories, isDarkMode }) => {
-  const recentStories = stories.slice(0, 4);
+  // Filter to show only approved stories (status filtering handled in API, but double-check here)
+  const approvedStories = stories.filter(s => !(s as any).status || (s as any).status === 'APPROVED');
+  const recentStories = approvedStories.slice(0, 4);
 
   const getStoryIcon = (type: StoryType) => {
     switch (type) {

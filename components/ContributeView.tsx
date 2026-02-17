@@ -1,7 +1,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Story, StorySegment, Attachment, StoryType, TranslationResult } from '../types';
-import { translateDialect, generateIllustration, transcribeAudio, generateBookCover, generateSpeech, analyzeUploadedMedia, generateCinematicVideo } from '../services/gemini';
+import { translateDialect, generateIllustration, transcribeAudio, generateBookCover, generateSpeech, analyzeUploadedMedia, generateCinematicVideo } from '../lib/api-client';
 
 const WISDOM_QUOTES = [
   "Synthesizing ancestral knowledge in parallel threads...",

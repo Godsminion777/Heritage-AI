@@ -16,10 +16,12 @@ const LibraryView: React.FC<LibraryViewProps> = ({ stories, onDelete }) => {
   const filters = ['All', 'Folklore', 'Personal Story', 'History', 'Ancestral Wisdom'];
 
   const filteredStories = stories.filter(s => {
+    // Only show approved stories (or user's own stories)
+    const isApproved = !(s as any).status || (s as any).status === 'APPROVED';
     const matchesSearch = s.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           s.culture.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = activeFilter === 'All' || s.tags.includes(activeFilter);
-    return matchesSearch && matchesFilter;
+    return isApproved && matchesSearch && matchesFilter;
   });
 
   const handleDelete = (e: React.MouseEvent, id: string) => {
